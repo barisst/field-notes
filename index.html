@@ -93,7 +93,8 @@ tr:last-child td { border-bottom: 0; }
 .coin:hover { text-decoration-color: var(--accent); }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 4px; font: 600 11px/1.7 var(--f-mono); letter-spacing: .04em; }
 .p-BUY, .p-entry { background: var(--up-soft); color: var(--up); }
-.p-SELL, .p-stop, .p-trail, .p-signal, .p-time, .p-breakeven { background: var(--down-soft); color: var(--down); }
+.p-SELL, .p-stop, .p-trail, .p-signal, .p-time, .p-breakeven, .p-thesis_expired, .p-thesis_broken, .p-weak_exit { background: var(--down-soft); color: var(--down); }
+.p-weak_trim { background: var(--warn-soft); color: var(--warn); }
 .p-TRIM, .p-take_profit, .p-trim { background: var(--warn-soft); color: var(--warn); }
 .p-HOLD, .p-SKIP { background: var(--sunk); color: var(--muted); }
 
@@ -252,7 +253,8 @@ const cls = (v) => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
 const when = (ts, opts) => new Date(ts).toLocaleString("tr-TR", Object.assign({ timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, opts || {}));
 const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : null;
 const REG = { RISK_ON: ["on", "Risk açık"], NEUTRAL: ["neu", "Nötr"], RISK_OFF: ["off", "Risk kapalı"] };
-const KIND = { entry: "ALIM", stop: "STOP", trail: "İZ STOP", breakeven: "BAŞA BAŞ", take_profit: "KÂR AL", time: "ZAMAN", signal: "SATIŞ", trim: "AZALT" };
+const KIND = { entry: "ALIM", stop: "STOP", trail: "İZ STOP", breakeven: "BAŞA BAŞ", take_profit: "KÂR AL", time: "ZAMAN", signal: "SATIŞ", trim: "AZALT",
+  thesis_expired: "SÜRE DOLDU", thesis_broken: "TEZ BOZULDU", weak_trim: "ZAYIF (YARI)", weak_exit: "ZAYIF" };
 const VERD = { BUY: "AL", SELL: "SAT", TRIM: "AZALT", HOLD: "TUT", SKIP: "GEÇ" };
 const SLOT = { sabah: "Sabah", "akşam": "Akşam", gece: "Gece", "açılış": "Açılış", "kapanış": "Kapanış", "hızlı": "Hızlı tarama" };
 
@@ -421,8 +423,19 @@ function viewPositions() {
       <td class="n">${usd(p.value)}</td><td class="n ${cls(p.pnl_pct)}"><b>${pct(p.pnl_pct)}</b></td>
       <td class="n">${px(p.entry_price)}</td><td class="n">${px(p.last_price)}</td><td class="n">${px(p.stop)}</td>
       <td class="n">${p.tp_done ? '<span class="pill p-take_profit">ALINDI</span>' : px(p.tp_price)}</td><td>${spark(p.spark)}</td>
-      <td class="reason">${esc(p.reason)}${p.note ? `<div><b>Son not:</b> ${esc(p.note)}</div>` : ""}</td></tr>`).join("")
+      <td class="reason">${planOf(p)}${p.note ? `<div><b>Son not:</b> ${esc(p.note)}</div>` : ""}</td></tr>`).join("")
   }</tbody></table></div></section>`;
+}
+
+function planOf(p) {
+  const pl = p.plan;
+  if (!pl) return esc(p.reason);
+  const today = new Date().toISOString().slice(0, 10);
+  const late = today > pl.deadline && !pl.confirmed;
+  return `<div><b>Tez:</b> ${esc(pl.thesis)}</div>
+    <div><b>Yanılırsam:</b> ${esc(pl.invalidation || "yazılmamış")}</div>
+    <div class="src">son tarih ${esc(pl.deadline)}${late ? " · süresi doldu" : ""}${pl.confirmed ? " · doğrulandı" : ""}${pl.updates ? ` · tez ${pl.updates} kez değişti` : ""}</div>
+    ${(pl.history || []).map((h) => `<div class="src">eski tez: ${esc(h.thesis)}</div>`).join("")}`;
 }
 
 function viewTrades() {
