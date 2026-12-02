@@ -180,6 +180,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; }
 <div class="wrap">
   <div class="switch" role="group" aria-label="Piyasa">
     <button type="button" id="m-crypto" data-m="crypto" aria-pressed="true">Kripto</button>
+    <button type="button" id="m-crypto2" data-m="crypto2" aria-pressed="false">Kripto v2</button>
     <button type="button" id="m-us" data-m="us" aria-pressed="false">ABD</button>
   </div>
   <header class="top">
@@ -215,6 +216,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; }
     <button role="tab" id="t-pos" aria-selected="false" data-v="pos">Pozisyonlar</button>
     <button role="tab" id="t-trades" aria-selected="false" data-v="trades">İşlemler</button>
     <button role="tab" id="t-golge" aria-selected="false" data-v="golge">Gölge takip</button>
+    <button role="tab" id="t-missed" aria-selected="false" data-v="missed">Kaçırılanlar</button>
     <button role="tab" id="t-runs" aria-selected="false" data-v="runs">Geçmiş</button>
     <button role="tab" id="t-rules" aria-selected="false" data-v="rules">Kurallar</button>
   </nav>
@@ -233,6 +235,8 @@ const TZ = "Europe/Istanbul";
 let D = null;
 const MARKETS = {
   crypto: { file: "data.json", name: "Kripto", bench: "BTC", asset: "Coin", schedule: "Her gün 09:00 · 17:00 · 01:00 (TSİ)", spark_label: "Son 7 gün (4 saatlik)",
+            parts: { trend: ["Trend", 25], momentum: ["Momentum", 20], volume: ["Hacim", 20], structure: ["Yapı", 15], derivatives: ["Türev", 10], volatility: ["Volatilite", 10] } },
+  crypto2: { file: "v2/data.json", name: "Kripto v2", bench: "BTC", asset: "Coin", schedule: "Her gün 09:00 · 17:00 · 01:00 (TSİ)", spark_label: "Son 7 gün (4 saatlik)",
             parts: { trend: ["Trend", 25], momentum: ["Momentum", 20], volume: ["Hacim", 20], structure: ["Yapı", 15], derivatives: ["Türev", 10], volatility: ["Volatilite", 10] } },
   us: { file: "us/data.json", name: "ABD", bench: "S&P 500", asset: "Hisse", schedule: "Hafta içi 18:30 · 23:30 (TSİ)", spark_label: "Son 2 ay (günlük)" },
 };
@@ -322,6 +326,11 @@ function header() {
     ["En büyük düşüş", `<span class="${k.max_dd_pct > 0 ? "down" : ""}">${k.max_dd_pct ? "−" + k.max_dd_pct.toFixed(1).replace(".", ",") + "%" : "0%"}</span>`, "zirveden"],
     ["İşlem", `${k.n_trades}`, k.win_rate == null ? "kapanan yok" : `kazanma %${Math.round(k.win_rate)} · ${usd(k.realized_usd)}`],
   ];
+  if (D.fork) {
+    const f = D.fork, mine = (k.equity / f.equity_v1 - 1) * 100, b = (f.btc_now / f.btc_price - 1) * 100;
+    cells.splice(3, 0, [`${esc(f.name)} ayrılığından beri`, `<span class="${cls(mine)}">${pct(mine, 2)}</span>`,
+      `${when(f.fork_ts)} · BTC ${pct(b, 2)}`]);
+  }
   $("#kpis").innerHTML = cells.map(([l, v, n]) => `<div class="kpi"><span class="lbl">${l}</span><span class="val">${v}</span><span class="note">${n}</span></div>`).join("");
   $("#chart").innerHTML = equityChart(D.equity, D.capital);
   today(); wallet();
@@ -453,7 +462,8 @@ function reviewOf(t) {
   if (t.side !== "SELL") return "";
   const j = (D.journal || []).find((x) => x.key === `${t.id}|${t.entry_ts}|${t.ts}`);
   const mm = t.max_gain_pct != null ? `<div class="src">tutarken en iyi %${String(t.max_gain_pct).replace(".", ",")} · en kötü %${String(t.max_loss_pct).replace(".", ",")}</div>` : "";
-  return mm + (j ? `<div class="ev" style="margin-top:6px"><b>Değerlendirme (${esc(j.cause)}):</b> ${esc(j.lesson)}</div>` : "");
+  const af = t.after ? `<div class="src">satıştan sonra: şimdi <span class="${cls(t.after.now_pct)}">${pct(t.after.now_pct)}</span> · en yüksek ${pct(t.after.max_pct)} · en düşük ${pct(t.after.min_pct)}</div>` : "";
+  return mm + af + (j ? `<div class="ev" style="margin-top:6px"><b>Değerlendirme (${esc(j.cause)}):</b> ${esc(j.lesson)}</div>` : "");
 }
 
 function viewRuns() {
@@ -609,18 +619,33 @@ function viewShadow() {
       <span class="src">${g.n} seçim · ${g.open} hâlâ açık · %${Math.round(g.win_rate)} kârda</span>
       <span class="src">aynı sürelerde ${esc(M().bench)}: <span class="${cls(g.avg_btc_pct)}">${pct(g.avg_btc_pct, 2)}</span></span><span class="src">${note}</span></div>` : "";
   const rows = S.picks.map((x) => `<tr><td class="mono" style="white-space:nowrap">${when(x.ts)}</td><td>${coinBtn(x.coin_id, x.symbol)}</td>
-      <td><span class="pill p-${x.group === "al" ? "BUY" : "SKIP"}">${x.group === "al" ? "AL" : "GEÇ"}</span></td>
+      <td><span class="pill p-${x.group === "al" ? "BUY" : x.group === "dalga" ? "TRIM" : "SKIP"}">${x.group === "al" ? "AL" : x.group === "dalga" ? "DALGA" : "GEÇ"}</span></td>
       <td class="n ${cls(x.ret_pct)}"><b>${pct(x.ret_pct, 1)}</b></td><td class="n ${cls(x.btc_ret_pct)}">${pct(x.btc_ret_pct, 1)}</td>
       <td>${x.open ? '<span class="chip">açık</span>' : '<span class="chip">kapandı</span>'}</td><td class="reason">${esc(x.reason)}</td></tr>`).join("");
   return `<section class="panel"><h2>Seçimler doğru mu?</h2>
     <p class="muted" style="margin-top:0;max-width:70ch">Claude'un "al" ve "geç" dediği her coin, gerçekten alınsın ya da alınmasın, kâğıt üzerinde ${S.size} $ ile alınmış sayılıp aynı stop ve kâr alma kurallarıyla takip ediliyor. Risk limitleri yüzünden para kullanılmasa bile seçimlerin isabeti buradan görülüyor.</p>
-    <div class="stats">${card("“Al” dediklerinin ortalaması", G.al, "Bunun “geç” dediklerinden yüksek olması iyi.")}${card("“Geç” dediklerinin ortalaması", G.gec, "Burası düşükse elemeler doğru.")}</div></section>
+    <div class="stats">${card("“Al” dediklerinin ortalaması", G.al, "Bunun “geç” dediklerinden yüksek olması iyi.")}${card("“Geç” dediklerinin ortalaması", G.gec, "Burası düşükse elemeler doğru.")}${card("İkinci dalga deneyi", G.dalga, "24 saatte %50+ yükselmiş, sinyali süren coinler. Sadece gölge, gerçek alım yok.")}</div></section>
     <section class="panel"><h2>Tüm seçimler</h2><div class="tablewrap"><table><thead><tr><th>Ne zaman</th><th>${M().asset}</th><th>Karar</th><th class="n">Sonuç</th><th class="n">${esc(M().bench)} aynı sürede</th><th>Durum</th><th>Gerekçe</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+
+function viewMissed() {
+  const X = D.missed || [];
+  if (!X.length) return `<div class="panel empty">${market === "us" ? "Bu bölüm şimdilik sadece kripto için." : "Henüz kayıt yok. Her çalışmada 24 saatte %15'ten fazla yükselen ve elimizde olmayan coinler buraya yazılır."}</div>`;
+  const why = (x) => x.blocks?.length ? "Kural engeli: " + x.blocks.join("; ")
+    : x.last_verdict ? `Son kararımız ${VERD[x.last_verdict] || x.last_verdict}: ${x.last_reason}`
+    : x.signals?.length ? "Sinyali vardı ama hiç değerlendirilmedi" : "Sinyal yoktu, aday listesine de girmedi";
+  return `<section class="panel"><h2>Kaçırılanlar</h2><p class="muted" style="margin-top:0;max-width:70ch">Son günlerde 24 saatte %15'ten fazla yükselen, ama elimizde olmayan coinler ve neden almadığımız. Her coin için günün en yüksek yükselişi gösterilir.</p>
+    <div class="tablewrap"><table><thead><tr><th>Gün</th><th>${M().asset}</th><th class="n">24s</th><th class="n">7g</th><th class="n">Skor</th><th>Sinyaller</th><th>Neden almadık</th></tr></thead><tbody>${
+    X.map((x) => `<tr><td class="mono" style="white-space:nowrap">${esc(x.date.slice(5))}</td><td>${coinBtn(x.id, x.symbol)} <span class="src">#${x.rank}</span></td>
+      <td class="n up"><b>${pct(x.ret_24h)}</b></td><td class="n ${cls(x.ret_7d)}">${pct(x.ret_7d)}</td><td class="n">${x.score}</td>
+      <td class="reason">${esc((x.signals || []).join("; ")) || "—"}${x.accum ? `<div class="src">hacim birikimi ${x.accum.ratio}x · ${x.accum.repeat} kez</div>` : ""}</td>
+      <td class="reason">${esc(why(x))}</td></tr>`).join("")
+  }</tbody></table></div></section>`;
 }
 
 function render() {
   document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === tab)));
-  const V = { ozet: viewDaily, latest: viewLatest, pos: viewPositions, trades: viewTrades, golge: viewShadow, runs: viewRuns, rules: viewRules };
+  const V = { ozet: viewDaily, latest: viewLatest, pos: viewPositions, trades: viewTrades, golge: viewShadow, missed: viewMissed, runs: viewRuns, rules: viewRules };
   $("#view").innerHTML = (V[tab] || viewDaily)();
 }
 
