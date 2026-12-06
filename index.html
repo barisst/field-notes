@@ -182,6 +182,8 @@ footer { color: var(--muted); font-size: 12px; text-align: center; }
     <button type="button" id="m-crypto" data-m="crypto" aria-pressed="true">Kripto</button>
     <button type="button" id="m-crypto2" data-m="crypto2" aria-pressed="false">Kripto v2</button>
     <button type="button" id="m-us" data-m="us" aria-pressed="false">ABD</button>
+    <button type="button" id="m-us2" data-m="us2" aria-pressed="false">ABD v2</button>
+    <button type="button" id="m-us3" data-m="us3" aria-pressed="false">ABD v3</button>
   </div>
   <header class="top">
     <div>
@@ -239,10 +241,13 @@ const MARKETS = {
   crypto2: { file: "v2/data.json", name: "Kripto v2", bench: "BTC", asset: "Coin", schedule: "Her gün 09:00 · 17:00 · 01:00 (TSİ)", spark_label: "Son 7 gün (4 saatlik)",
             parts: { trend: ["Trend", 25], momentum: ["Momentum", 20], volume: ["Hacim", 20], structure: ["Yapı", 15], derivatives: ["Türev", 10], volatility: ["Volatilite", 10] } },
   us: { file: "us/data.json", name: "ABD", bench: "S&P 500", asset: "Hisse", schedule: "Hafta içi 18:30 · 23:30 (TSİ)", spark_label: "Son 2 ay (günlük)" },
+  us2: { file: "us/v2/data.json", name: "ABD v2", bench: "S&P 500", asset: "Hisse", schedule: "Hafta içi 18:30 · 23:30 (TSİ)", spark_label: "Son 2 ay (günlük)" },
+  us3: { file: "us/v3/data.json", name: "ABD v3", bench: "S&P 500", asset: "Hisse", schedule: "Hafta içi 18:30 · 23:30 (TSİ)", spark_label: "Son 2 ay (günlük)" },
 };
 let market = "crypto";
 try { market = localStorage.getItem("fn-market") || "crypto"; } catch (e) {}
 if (!MARKETS[market]) market = "crypto";
+const isUS = () => market.startsWith("us");
 const M = () => Object.assign({}, MARKETS[market], (D && D.market) || {});
 let tab = "ozet";
 try { tab = localStorage.getItem("fn-tab") || "ozet"; } catch (e) {}
@@ -415,7 +420,7 @@ function viewLatest() {
       ${mac}</div></section>`;
   }
   const run = r ? `<section class="panel"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:baseline"><h2>${SLOT[r.slot] || ""} analizi · ${when(r.ts)}</h2>${regimeChip(r.regime)}</div>${runBody(r)}</section>` : "";
-  const us = market === "us";
+  const us = isUS();
   const cands = L?.candidates?.length ? `<section class="panel"><h2>Teknik adaylar</h2><div class="tablewrap"><table><thead><tr><th>${M().asset}</th><th class="n">Skor</th><th class="n">${us ? "1g" : "24s"}</th><th class="n">${us ? "5g" : "7g"}</th><th class="n">${us ? "RSI" : "RSI 4s"}</th><th class="n">Hacim</th><th>Grafik</th></tr></thead><tbody>${
     L.candidates.map((c) => `<tr><td>${coinBtn(c.id, c.symbol)} <span class="src">${us ? esc(c.sector_tr || "") : "#" + c.rank}</span></td><td class="n"><b>${c.score}</b></td>
       <td class="n ${cls(us ? c.ret_1d : c.ret_24h)}">${pct(us ? c.ret_1d : c.ret_24h)}</td><td class="n ${cls(us ? c.ret_5d : c.ret_7d)}">${pct(us ? c.ret_5d : c.ret_7d)}</td>
@@ -428,7 +433,7 @@ function viewPositions() {
   const P = D.positions;
   if (!P.length) return `<div class="panel empty">Açık pozisyon yok. Portföy tamamen nakitte.</div>`;
   return `<section class="panel"><h2>Açık pozisyonlar</h2><div class="tablewrap"><table><thead><tr><th>${M().asset}</th><th class="n">Değer</th><th class="n">K/Z</th><th class="n">Giriş</th><th class="n">Şimdi</th><th class="n">Stop</th><th class="n">Hedef</th><th>Grafik</th><th>Neden alındı</th></tr></thead><tbody>${
-    P.map((p) => `<tr><td>${coinBtn(p.id, p.symbol)}<div class="src">${market === "us" ? esc(p.sector || "") : p.tier === "large" ? "büyük" : "küçük/orta"} · ${when(p.entry_ts)}</div></td>
+    P.map((p) => `<tr><td>${coinBtn(p.id, p.symbol)}<div class="src">${isUS() ? esc(p.sector || "") : p.tier === "large" ? "büyük" : "küçük/orta"} · ${when(p.entry_ts)}</div></td>
       <td class="n">${usd(p.value)}</td><td class="n ${cls(p.pnl_pct)}"><b>${pct(p.pnl_pct)}</b></td>
       <td class="n">${px(p.entry_price)}</td><td class="n">${px(p.last_price)}</td><td class="n">${px(p.stop)}</td>
       <td class="n">${p.tp_done ? '<span class="pill p-take_profit">ALINDI</span>' : px(p.tp_price)}</td><td>${spark(p.spark)}</td>
@@ -530,7 +535,7 @@ const COLORS = ["var(--accent)", "var(--bench)", "var(--up)", "#8a6fc4", "#c4708
 
 function today() {
   const r = D.runs[0];
-  if (!r) { $("#today").innerHTML = `<span class="when">Durum</span><p>${market === "us" && D.status === "pending" ? "ABD testi borsanın açık olduğu ilk çalışmada başlayacak (27 Kasım Cuma 18:30, yarım gün)." : "İlk analiz bekleniyor."} Çalışmalar: ${esc(M().schedule)}.</p>`; return; }
+  if (!r) { $("#today").innerHTML = `<span class="when">Durum</span><p>${isUS() && D.status === "pending" ? (market === "us" ? "ABD testi borsanın açık olduğu ilk çalışmada başlayacak (27 Kasım Cuma 18:30, yarım gün)." : "Bu versiyon borsanın açık olduğu ilk çalışmada başlayacak.") : "İlk analiz bekleniyor."} Çalışmalar: ${esc(M().schedule)}.</p>`; return; }
   $("#today").innerHTML = `<span class="when">${SLOT[r.slot] || ""} · ${when(r.ts)}</span><p>${esc(r.simple_summary || r.market_view)}</p>${issuesBlock(r)}`;
 }
 
@@ -572,7 +577,7 @@ function wallet() {
       <span class="wval wcost">${usd(cost(p))}<small>${when(p.entry_ts)}</small></span>
       <span class="wval"><b>${usd(p.value)}</b><small class="${cls(p.value - cost(p))}">${pct(p.pnl_pct)} · ${p.value - cost(p) > 0 ? "+" : ""}${usd(p.value - cost(p))}</small></span>
       <span class="wval wshare">%${share(p.value)}</span></div>`).join("");
-  const cashRow = `<div class="wrow"><span class="wbadge cash">${market === "us" ? "USD" : "USDT"}</span><span class="wname"><b>Nakit</b><span>harcanmamış para</span></span>
+  const cashRow = `<div class="wrow"><span class="wbadge cash">${isUS() ? "USD" : "USDT"}</span><span class="wname"><b>Nakit</b><span>harcanmamış para</span></span>
       <span class="wval wcost"></span><span class="wval"><b>${usd(k.cash)}</b></span><span class="wval wshare">%${share(k.cash)}</span></div>`;
   $("#wallet").innerHTML = verdict + sum + bar + legend + `<div class="wallet">${head}${coinRows}${cashRow}</div>`;
   $("#wallet-total").innerHTML = `Toplam <b class="mono">${usd(eq)}</b>`;
@@ -630,7 +635,7 @@ function viewShadow() {
 
 function viewMissed() {
   const X = D.missed || [];
-  if (!X.length) return `<div class="panel empty">${market === "us" ? "Bu bölüm şimdilik sadece kripto için." : "Henüz kayıt yok. Her çalışmada 24 saatte %15'ten fazla yükselen ve elimizde olmayan coinler buraya yazılır."}</div>`;
+  if (!X.length) return `<div class="panel empty">${isUS() ? "Bu bölüm şimdilik sadece kripto için." : "Henüz kayıt yok. Her çalışmada 24 saatte %15'ten fazla yükselen ve elimizde olmayan coinler buraya yazılır."}</div>`;
   const why = (x) => x.blocks?.length ? "Kural engeli: " + x.blocks.join("; ")
     : x.last_verdict ? `Son kararımız ${VERD[x.last_verdict] || x.last_verdict}: ${x.last_reason}`
     : x.signals?.length ? "Sinyali vardı ama hiç değerlendirilmedi" : "Sinyal yoktu, aday listesine de girmedi";
@@ -680,7 +685,7 @@ async function load() {
     header(); render();
   } catch (e) {
     if (want !== market) return;
-    $("#sub").textContent = market === "us" ? "ABD verisi henüz yayınlanmadı." : "Veri yüklenemedi (" + e.message + "). Sayfayı yenileyin.";
+    $("#sub").textContent = isUS() ? "ABD verisi henüz yayınlanmadı." : "Veri yüklenemedi (" + e.message + "). Sayfayı yenileyin.";
   }
 }
 load();
